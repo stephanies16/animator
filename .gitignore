@@ -1,0 +1,18 @@
+# Gleam build output
+build/
+.server_logs/
+
+# Submission bundles / provenance logs (large; regenerate for Gradescope)
+.provenance/
+*.zip
+
+# Accidental / local lab tooling (not part of Animator)
+src/lab10/.grader/
+src/lab10/.provenance/
+**/.env
+**/.env.*
+
+# OS / editor noise
+.DS_Store
+*.swp
+*~
