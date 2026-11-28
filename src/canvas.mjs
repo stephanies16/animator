@@ -12,7 +12,7 @@
 
 let canvas = null;
 let ctx = null;
-// { paths: [{ pts: Float64Array [x0,y0,...], thickness, color, start, end }] }
+// { paths: [{ pts: Float64Array [x0,y0,...], thickness, color, filled, start, end }] }
 let drawing = null;
 let rate = 1; // a multiple of normal speed; negative plays the drawing backward
 let clock = 0; // the drawing's time, in tenths of a second, in [0, endClock]
@@ -33,10 +33,16 @@ export function setDrawing(pathList) {
   for (const p of pathList) {
     const flat = [];
     for (const q of p.points) flat.push(q.x, q.y);
+    // A color of "fill:rgb(...)" is a filled shape that fades in. Everything
+    // else is a pen stroke, same as before. The split happens once, here, so
+    // the frame loop only sees a boolean.
+    const filled =
+      typeof p.color === "string" && p.color.startsWith("fill:");
     paths.push({
       pts: new Float64Array(flat),
       thickness: p.thickness,
-      color: p.color,
+      color: filled ? p.color.slice(5) : p.color,
+      filled,
       start: p.start,
       end: p.end,
     });
@@ -167,6 +173,10 @@ function clamp(x, lo, hi) {
 function drawUpToU(p, u) {
   const pts = p.pts;
   const count = pts.length / 2;
+  if (p.filled) {
+    drawFilled(p, u, count);
+    return;
+  }
   if (count < 2) return;
   const segs = count - 1;
   const f = u * segs;
@@ -185,5 +195,25 @@ function drawUpToU(p, u) {
   ctx.lineWidth = p.thickness;
   ctx.strokeStyle = p.color;
   ctx.stroke();
+}
+
+// A filled shape appears whole and fades in with u, instead of being traced
+// by the pen. Thickness, when it is positive, outlines the same color.
+function drawFilled(p, u, count) {
+  if (count < 3 || u <= 0) return;
+  const pts = p.pts;
+  ctx.beginPath();
+  ctx.moveTo(pts[0], pts[1]);
+  for (let i = 1; i < count; i++) ctx.lineTo(pts[2 * i], pts[2 * i + 1]);
+  ctx.closePath();
+  ctx.globalAlpha = u;
+  ctx.fillStyle = p.color;
+  ctx.fill();
+  if (p.thickness > 0) {
+    ctx.lineWidth = p.thickness;
+    ctx.strokeStyle = p.color;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }
 

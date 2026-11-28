@@ -109,6 +109,67 @@ fn list_functions() -> List(RefEntry) {
   ]
 }
 
+// Colored curves and filled glass. Angles are degrees: 0 points right, and
+// positive is clockwise, because y grows downward. Channels are 0..255.
+fn lantern_functions() -> List(RefEntry) {
+  [
+    RefEntry("Ink(r: Int, g: Int, b: Int)", "a color; channels clamp to 0..255"),
+    RefEntry(
+      "Stroke(start: Point, end: Point, ink: Ink)",
+      "a straight line in that color",
+    ),
+    RefEntry(
+      "Ring(center: Point, radius: Int, ink: Ink)",
+      "a circle outline (a negative radius is drawn positive)",
+    ),
+    RefEntry(
+      "Disk(center: Point, radius: Int, ink: Ink)",
+      "a filled circle that fades in; thickness outlines it, 0 is fill only",
+    ),
+    RefEntry(
+      "Arc(center, radius, from: Int, sweep: Int, ink: Ink)",
+      "part of a circle; sweep is how many degrees clockwise",
+    ),
+    RefEntry(
+      "Curve(start: Point, control: Point, end: Point, ink: Ink)",
+      "a quadratic curve bending toward control",
+    ),
+    RefEntry(
+      "Ribbon(start, control1, control2, end, ink: Ink)",
+      "a cubic curve through two control points",
+    ),
+    RefEntry(
+      "Polygon(points: List(Point), ink: Ink)",
+      "a closed outline; needs at least 3 points",
+    ),
+    RefEntry(
+      "Pane(points: List(Point), ink: Ink)",
+      "a filled polygon that fades in, same outline rule as Disk",
+    ),
+    RefEntry(
+      "mix(a: Ink, b: Ink, t: Int) -> Ink",
+      "blend a toward b; t is a percent, clamped to 0..100",
+    ),
+    RefEntry(
+      "hue(ink: Ink, degrees: Int) -> Ink",
+      "rotate a color around the wheel",
+    ),
+    RefEntry(
+      "spin(point: Point, around: Point, degrees: Int) -> Point",
+      "rotate point clockwise around another",
+    ),
+    RefEntry(
+      "shift(point: Point, dx: Int, dy: Int) -> Point",
+      "move a point by dx and dy",
+    ),
+    RefEntry("mid(a: Point, b: Point) -> Point", "the midpoint, truncated"),
+    RefEntry(
+      "regular(center, radius, sides: Int, turn: Int) -> List(Point)",
+      "vertices of a regular polygon, 3 to 360 sides, turned clockwise",
+    ),
+  ]
+}
+
 // A collapsible panel of the inputs and built-ins available to draw, with
 // their types/signatures. Uses native <details>/<summary> so it needs no model
 // state, and starts collapsed to leave more room for the editor.
@@ -121,6 +182,7 @@ fn view_reference_panel() -> Element(msg) {
       ref_group("Inputs", inputs()),
       ref_group("Functions", functions()),
       ref_group("Lists", list_functions()),
+      ref_group("Lantern", lantern_functions()),
     ]),
   ])
 }

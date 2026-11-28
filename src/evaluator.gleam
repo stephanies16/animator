@@ -31,6 +31,16 @@ pub const constructors: List(Constructor) = [
   #("Point", ["x", "y"]),
   #("Line", ["start", "end"]),
   #("Path", ["shape", "start", "end", "thickness"]),
+  // Lantern extension. Field order is the constructor argument order.
+  #("Ink", ["r", "g", "b"]),
+  #("Stroke", ["start", "end", "ink"]),
+  #("Ring", ["center", "radius", "ink"]),
+  #("Disk", ["center", "radius", "ink"]),
+  #("Arc", ["center", "radius", "from", "sweep", "ink"]),
+  #("Curve", ["start", "control", "end", "ink"]),
+  #("Ribbon", ["start", "control1", "control2", "end", "ink"]),
+  #("Polygon", ["points", "ink"]),
+  #("Pane", ["points", "ink"]),
 ]
 
 /// The name-to-value bindings of a local frame (an immutable Gleam Dict).
@@ -108,10 +118,11 @@ fn eval(expr: Expr, env: Env) -> Result(Value, EvalError) {
     LiteralList(elems, rest) -> eval_list(elems, rest, env)
     Call(fn_expr, operands) ->
       case eval(fn_expr, env) {
-        Ok(a) -> case list.try_map(operands, fn(args) {eval(args, env)}) {
-          Ok(args) -> apply(a, args)
-          Error(e) -> Error(e)
-        }
+        Ok(a) ->
+          case list.try_map(operands, fn(args) { eval(args, env) }) {
+            Ok(args) -> apply(a, args)
+            Error(e) -> Error(e)
+          }
         Error(e) -> Error(e)
       }
     // Evaluate the expression v exactly once, then extend env to include
@@ -124,19 +135,14 @@ fn eval(expr: Expr, env: Env) -> Result(Value, EvalError) {
     Case(subject, arms) ->
       case eval(subject, env) {
         Error(e) -> Error(e)
-        Ok(value) -> 
+        Ok(value) ->
           case find_arm(value, arms) {
             Error(Nil) -> Error(errors.NoMatchingCase)
             Ok(#(bindings, body)) -> eval(body, extend(env, bindings))
           }
       }
-    Lambda(params, body) ->{
-      Ok(VFunc(UserFn(
-        name: "lambda",
-        params: params,
-        body: body, 
-        env: env,
-      )))
+    Lambda(params, body) -> {
+      Ok(VFunc(UserFn(name: "lambda", params: params, body: body, env: env)))
     }
     FieldAccess(record, field) ->
       case eval(record, env) {
@@ -178,8 +184,7 @@ pub fn apply(f: Value, args: List(Value)) -> Result(Value, EvalError) {
         False -> Error(wrong_num_args(callable.name, wanted, list.length(args)))
         True ->
           case callable {
-            Builtin(name, num_args, run) ->
-              run(args)
+            Builtin(_name, _num_args, run) -> run(args)
             UserFn(_, params, body, parent) -> {
               let bindings = dict.from_list(list.zip(params, args))
               eval(body, Local(bindings, parent))

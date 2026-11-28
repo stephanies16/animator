@@ -1,6 +1,11 @@
 //// Convert each shape into a list of points called a RenderPath.
 
-import shape.{type Path, type Point, Line}
+import geometry
+import gleam/list
+import shape.{
+  type Path, type Point, Arc, Curve, Disk, Line, Pane, Polygon, Ribbon, Ring,
+  Stroke,
+}
 
 /// One path as canvas.mjs setDrawing consumes it (field by field): the
 /// polyline, stroke colour/width, and the start and end times (in tenths of a second)
@@ -39,7 +44,41 @@ pub fn reset_clock() -> Nil
 
 pub fn render_path(path: Path, color: String) -> RenderPath {
   case path.shape {
-    Line(a, b) ->
-      RenderPath([a, b], path.thickness, color, path.start, path.end)
+    Line(a, b) -> stroke_path(path, [a, b], color)
+    Stroke(a, b, ink) -> stroke_path(path, [a, b], ink)
+    Ring(center, radius, ink) ->
+      stroke_path(path, geometry.circle_points(center, radius), ink)
+    Disk(center, radius, ink) ->
+      fill_path(path, geometry.circle_points(center, radius), ink)
+    Arc(center, radius, from_deg, sweep_deg, ink) ->
+      stroke_path(
+        path,
+        geometry.arc_points(center, radius, from_deg, sweep_deg),
+        ink,
+      )
+    Curve(a, control, b, ink) ->
+      stroke_path(path, geometry.quad_points(a, control, b), ink)
+    Ribbon(a, c1, c2, b, ink) ->
+      stroke_path(path, geometry.cubic_points(a, c1, c2, b), ink)
+    Polygon(points, ink) -> stroke_path(path, close_loop(points), ink)
+    Pane(points, ink) -> fill_path(path, points, ink)
+  }
+}
+
+fn stroke_path(path: Path, points: List(Point), color: String) -> RenderPath {
+  RenderPath(points, path.thickness, color, path.start, path.end)
+}
+
+// The canvas treats a color beginning with "fill:" as a shape that fades in
+// rather than a pen stroke. RenderPath itself stays a polyline plus a color,
+// which is what the existing canvas fields already carry.
+fn fill_path(path: Path, points: List(Point), color: String) -> RenderPath {
+  RenderPath(points, path.thickness, "fill:" <> color, path.start, path.end)
+}
+
+fn close_loop(points: List(Point)) -> List(Point) {
+  case points {
+    [first, ..] -> list.append(points, [first])
+    [] -> []
   }
 }

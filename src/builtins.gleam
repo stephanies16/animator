@@ -13,6 +13,7 @@ import evaluator.{
   type Bindings, type GlobalFrame, type Value, Builtin, VBool, VData, VFunc,
   VInt, VList, apply,
 }
+import geometry
 import gleam/dict
 import gleam/float
 import gleam/int
@@ -54,7 +55,7 @@ fn builtins() -> Bindings {
     int_cmp(">", fn(x, y) { x > y }),
     int_cmp("<=", fn(x, y) { x <= y }),
     int_cmp(">=", fn(x, y) { x >= y }),
-    ..list.append(constructors(), list_builtins())
+    ..list.flatten([constructors(), list_builtins(), geometry_builtins()])
   ])
 }
 
@@ -173,6 +174,127 @@ fn list_builtins() -> List(#(String, Value)) {
 // The type error a built-in reports for arguments of the wrong shape.
 fn expects(name: String, what: String) -> Result(a, EvalError) {
   Error(TypeError(name <> " expects " <> what))
+}
+
+// ── Lantern geometry ──────────────────────────────────────────────────────────
+//
+// Colored shapes are ordinary constructors (see evaluator.constructors). These
+// helpers are the part a constructor cannot do: rotate a point, blend an ink,
+// and lay out a regular polygon, all in the integer-only language.
+
+fn geometry_builtins() -> List(#(String, Value)) {
+  [
+    builtin("mix", 3, builtin_mix),
+    builtin("hue", 2, builtin_hue),
+    builtin("spin", 3, builtin_spin),
+    builtin("shift", 3, builtin_shift),
+    builtin("mid", 2, builtin_mid),
+    builtin("regular", 4, builtin_regular),
+  ]
+}
+
+fn builtin_mix(args: List(Value)) -> Result(Value, EvalError) {
+  case args {
+    [a, b, VInt(t)] -> {
+      use a <- result.try(read_ink(a, "mix"))
+      use b <- result.try(read_ink(b, "mix"))
+      let t = int.clamp(t, 0, 100)
+      Ok(ink_value(
+        a.0 + { b.0 - a.0 } * t / 100,
+        a.1 + { b.1 - a.1 } * t / 100,
+        a.2 + { b.2 - a.2 } * t / 100,
+      ))
+    }
+    _ -> expects("mix", "two Inks and an int")
+  }
+}
+
+fn builtin_hue(args: List(Value)) -> Result(Value, EvalError) {
+  case args {
+    [ink, VInt(degrees)] -> {
+      use rgb <- result.try(read_ink(ink, "hue"))
+      let #(r, g, b) = geometry.hue_shift(rgb.0, rgb.1, rgb.2, degrees)
+      Ok(ink_value(r, g, b))
+    }
+    _ -> expects("hue", "an Ink and an int")
+  }
+}
+
+fn builtin_spin(args: List(Value)) -> Result(Value, EvalError) {
+  case args {
+    [point, around, VInt(degrees)] -> {
+      use p <- result.try(read_point(point, "spin"))
+      use o <- result.try(read_point(around, "spin"))
+      let #(x, y) = geometry.spin_xy(p.0, p.1, o.0, o.1, degrees)
+      Ok(point_value(x, y))
+    }
+    _ -> expects("spin", "two Points and an int")
+  }
+}
+
+fn builtin_shift(args: List(Value)) -> Result(Value, EvalError) {
+  case args {
+    [point, VInt(dx), VInt(dy)] -> {
+      use p <- result.try(read_point(point, "shift"))
+      Ok(point_value(p.0 + dx, p.1 + dy))
+    }
+    _ -> expects("shift", "a Point and two ints")
+  }
+}
+
+fn builtin_mid(args: List(Value)) -> Result(Value, EvalError) {
+  case args {
+    [a, b] -> {
+      use a <- result.try(read_point(a, "mid"))
+      use b <- result.try(read_point(b, "mid"))
+      Ok(point_value({ a.0 + b.0 } / 2, { a.1 + b.1 } / 2))
+    }
+    _ -> expects("mid", "two Points")
+  }
+}
+
+fn builtin_regular(args: List(Value)) -> Result(Value, EvalError) {
+  case args {
+    [center, VInt(radius), VInt(sides), VInt(turn)] -> {
+      use c <- result.try(read_point(center, "regular"))
+      case sides < 3 {
+        True -> expects("regular", "at least 3 sides")
+        False ->
+          case sides > 360 {
+            True -> expects("regular", "at most 360 sides")
+            False -> {
+              limits.charge(sides)
+              let points =
+                geometry.regular_points(c.0, c.1, radius, sides, turn)
+              Ok(VList(list.map(points, fn(xy) { point_value(xy.0, xy.1) })))
+            }
+          }
+      }
+    }
+    _ -> expects("regular", "a Point, a radius, a side count, and a turn")
+  }
+}
+
+fn read_ink(v: Value, name: String) -> Result(#(Int, Int, Int), EvalError) {
+  case v {
+    VData("Ink", [VInt(r), VInt(g), VInt(b)]) -> Ok(#(r, g, b))
+    _ -> expects(name, "an Ink")
+  }
+}
+
+fn read_point(v: Value, name: String) -> Result(#(Int, Int), EvalError) {
+  case v {
+    VData("Point", [VInt(x), VInt(y)]) -> Ok(#(x, y))
+    _ -> expects(name, "a Point")
+  }
+}
+
+fn ink_value(r: Int, g: Int, b: Int) -> Value {
+  VData("Ink", [VInt(r), VInt(g), VInt(b)])
+}
+
+fn point_value(x: Int, y: Int) -> Value {
+  VData("Point", [VInt(x), VInt(y)])
 }
 
 // ── The rest of the built-ins ─────────────────────────────────────────────────

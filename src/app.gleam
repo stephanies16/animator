@@ -21,7 +21,7 @@ import shape.{type Path}
 
 /// Your app's public address, once you've deployed it in Problem 13, such as
 /// "https://your-username.github.io/animator/".
-pub const public_url = ""
+pub const public_url = "https://stephanies16.github.io/animator/"
 
 /// Set to True if you would like your app's URL included in the course gallery.
 pub const include_app_in_gallery = False
@@ -240,7 +240,7 @@ fn view_controls(model: Model) -> Element(Msg) {
       "3",
       "0.1",
       fn(s) {
-        case float.parse(s) {
+        case parse_rate(s) {
           Ok(r) -> SetSpeed(r)
           Error(_) -> SetSpeed(model.speed)
         }
@@ -282,6 +282,19 @@ fn view_drawing_select(model: Model) -> Element(Msg) {
       list.append(options, [new_opt]),
     ),
   ])
+}
+
+/// Parse a range-input value as a Float. HTML may send whole numbers like
+/// "-3" or "3", which Gleam's float.parse rejects (it requires a decimal).
+fn parse_rate(s: String) -> Result(Float, Nil) {
+  case float.parse(s) {
+    Ok(rate) -> Ok(rate)
+    Error(_) ->
+      case int.parse(s) {
+        Ok(n) -> Ok(int.to_float(n))
+        Error(_) -> Error(Nil)
+      }
+  }
 }
 
 fn view_slider(
